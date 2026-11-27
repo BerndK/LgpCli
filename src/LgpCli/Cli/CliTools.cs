@@ -708,6 +708,16 @@ namespace Cli
       //}
     }
 
+    public static bool SelectBoolean(string text, out bool? value, bool allowNull)
+    {
+      var items = new List<(bool? value, string text)> {(false, false.ToString()), (true, true.ToString())};
+      if (allowNull)
+        items.Add((null, "<null>"));
+      var result = SelectItem(items, text, default, out var selectedItem, e => e.text);
+      value = result ? selectedItem.value : null;
+      return result;
+    }
+
     public static bool ConfirmOverwrite(string filename)
     {
       Console.WriteLine($"File already exists: {filename}");
@@ -754,8 +764,33 @@ namespace Cli
       var result = ReadLineEx(out password, defaultPassword, CancellationToken.None, isPswd:true);
       if (!result)
         password = null;
-      if (string.IsNullOrEmpty(password) && !allowEmptyPassword)
-        return false;
+
+      if (string.IsNullOrEmpty(password))
+      {
+        if (!allowEmptyPassword)
+        {
+          password = null;
+          return false;
+        }
+        else
+        { //empty password is allowed
+          //should we return null or empty? Ask
+          if (SelectItemWithText("You provided an empty password should it be <null> or empty", default,
+                out var emptyPassword, MenuSettings.Default,
+                ("<null> (not assigned at all)", null),
+                ("\"\" (assigned but empty)", string.Empty)))
+          {
+            password = emptyPassword;
+            return true;
+          }
+          else
+          {
+            password = null;
+            return false;
+          }
+        }
+      }
+
       return result;
     }
 
@@ -764,13 +799,44 @@ namespace Cli
       return InputQueryPswd($"Enter password for {item}", out password, allowEmptyPassword, defaultPassword);
     }
 
-    public static bool SelectItem<T>(IEnumerable<T> items, string selectOptionText, T defaultValue, [NotNullWhen(true)] out T? result, Func<T, string?> textFunc, MenuSettings? settings = null)
+    //[Obsolete("use SelectItem())]
+    public static bool SelectItemWithText<T>(string selectOptionText, [NotNullWhen(true)] out T? result, params (string text, T value)[] items)
+    {
+      return SelectItemWithText(selectOptionText, default, out result, MenuSettings.Default, items);
+    }
+    //[Obsolete("use SelectItem())]
+    public static bool SelectItemWithText<T>(string selectOptionText, T? defaultValue, [NotNullWhen(true)] out T? result, MenuSettings settings, params (string text, T value)[] items)
+    {
+      var escItem = new MenuItem("Esc", "Cancel", null);
+      var menuItems = items
+        .Select(e => new MenuItem(e.text) { Tag = e.value })
+        .ToList();
+      menuItems.Add(escItem);
+
+      var defaultIndex = !object.Equals(default, defaultValue)
+        ? menuItems.Select(e => e.Tag).ToList().FindIndex(e => object.Equals(defaultValue, e))
+        : -1;
+
+      var selected = ShowMenu(selectOptionText, defaultIndex, settings, menuItems.ToArray());
+      if (selected == escItem)
+      {
+        result = default(T);
+        return false;
+      }
+      else
+      {
+        result = (T)selected.Tag!;
+        return true;
+      }
+    }
+
+    public static bool SelectItem<T>(IEnumerable<T> items, string selectOptionText, T? defaultValue, [NotNullWhen(true)] out T? result, Func<T, string?> textFunc, MenuSettings? settings = null)
     {
       var menuItems = BuildMenuItemsWithText(items, textFunc);
       return SelectMenuItem(selectOptionText, menuItems, defaultValue, out result, settings);
     }
 
-    public static bool SelectItem<T, TResult>(IEnumerable<T> items, string selectOptionText, T defaultValue, [NotNullWhen(true)] out TResult? result, 
+    public static bool SelectItem<T, TResult>(IEnumerable<T> items, string selectOptionText, T? defaultValue, [NotNullWhen(true)] out TResult? result, 
       Func<T, string?> textFunc, Func<T, TResult> selector, MenuSettings? settings = null)
     {
       var menuItems = BuildMenuItemsWithText(items, textFunc);
@@ -863,7 +929,7 @@ namespace Cli
       var selected = ShowMenu(selectOptionText, defaultIndex, settings ?? new MenuSettings(), menuItems.ToArray());
       if (selected == escItem)
       {
-        result = default(T);
+        result = default;
         return false;
       }
       else

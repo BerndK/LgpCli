@@ -12,6 +12,9 @@ using System.ComponentModel;
 
 namespace LgpCore.Infrastructure
 {
+  //if switching to stable System.CommandLine 2.x, some of these extensions might become obsolete
+  //see https://learn.microsoft.com/en-us/dotnet/standard/commandline/migration-guide-2.0.0-beta5
+  //consider to a generic Interface ISymbol<T> to Option<T> and Argument<T> (-> derived types) to be able have proper Types because IValueDescriptor<T> is no more supported in stable 2.x
   public static partial class CommandLineExtensions
   {
     public static T? GetValueForHandlerParameter<T>(this IValueDescriptor<T> symbol, InvocationContext context)

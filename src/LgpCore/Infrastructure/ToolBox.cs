@@ -64,14 +64,20 @@ namespace Infrastructure
     }
 
     public static IEnumerable<T> SearchItems<T>(this IEnumerable<T> sequence, string searchText,
-      Func<T, string> stringSelector, string? tokenSeparator, StringComparison comparisonType)
+      Func<T, string?> stringSelector, string? tokenSeparator, StringComparison comparisonType)
     {
       ReadOnlySpan<string> searchTokens = tokenSeparator != null
         ? new ReadOnlySpan<string>(searchText.Split(tokenSeparator, StringSplitOptions.RemoveEmptyEntries))
         : new ReadOnlySpan<string>(new string[] { searchText });
       
       var searchValues = SearchValues.Create(searchTokens, comparisonType);
-      return sequence.Where(item => stringSelector.Invoke(item).AsSpan().IndexOfAny(searchValues) >= 0);
+      return sequence.Where(item =>
+      {
+        var text = stringSelector.Invoke(item);
+        if (text == null)
+          return false;
+        return text.AsSpan().IndexOfAny(searchValues) >= 0;
+      }).ToList();
 
     }
 

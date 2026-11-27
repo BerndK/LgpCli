@@ -14,6 +14,8 @@ using Microsoft.Extensions.Logging;
 namespace LgpCore
 {
   //see https://learn.microsoft.com/en-us/dotnet/standard/commandline/
+  //if switching to stable System.CommandLine 2.x, some of these extensions might become obsolete
+  //see https://learn.microsoft.com/en-us/dotnet/standard/commandline/migration-guide-2.0.0-beta5
   public class CommandLine
   {
     private Parser? parser;

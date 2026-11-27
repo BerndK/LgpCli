@@ -222,7 +222,7 @@ namespace LgpCore.AdmParser
       if (searchCategories)
       {
         result.AddRange(admFolder.AllCategories
-          .SearchItems(searchText, c => c.DisplayNameResolved(), "|", StringComparison.OrdinalIgnoreCase)
+          .SearchItems(searchText, c => c.CategoryPath(), "|", StringComparison.OrdinalIgnoreCase)
           .Where(c => c.HasPolicyWithClass(policyClass))
           );
       }

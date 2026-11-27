@@ -297,7 +297,7 @@ namespace LgpCli
             case LgpCategory c:
               return $"[Cyan]Category[/] {c.DisplayNameResolved()}" ;
             case Policy p:
-              return $"[Magenta]Policy[/] {p.DisplayNameResolved()}";
+              return $"[Magenta]Policy[/] {p.DisplayNameResolved()}"; // [PrefixedName]{p.PrefixedName()}[/]";
             default:
               return e?.ToString();
           }
