@@ -172,6 +172,10 @@ namespace LgpCore.AdmParser
       }
     }
 
+    /// <summary>
+    /// Type-correct empty value of an element (empty list/string, 0, false, first enum item), independent of the presentation.
+    /// Used for optional elements without a value (see ElementValues.CompletedValues) and as default for controls without a presentation default.
+    /// </summary>
     public static object? NullValue(this PolicyElement e)
     {
       switch (e)

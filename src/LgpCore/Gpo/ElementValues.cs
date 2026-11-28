@@ -289,6 +289,11 @@ namespace LgpCore.Gpo
       return policy.Elements.First(e => e.Id == control.RefId) ?? throw new InvalidOperationException($"Policy has no element with id:'{control.RefId}', Policy:{policy.PrefixedName()}");
     }
 
+    /// <summary>
+    /// Initial value shown in the editor, taken from the presentation (like gpedit pre-fills the dialog).
+    /// May be null (e.g. a text box without default), which marks the value as not set yet (see <see cref="ElementValues.AllValuesSet"/>).
+    /// Controls without a presentation default (list box, multi-text box) get the empty value from <see cref="AdmExtensions.NullValue"/>.
+    /// </summary>
     public static object? DefaultValue(this PolicyElement policyElement)
     {
       var control = policyElement.PresentationControl();
@@ -298,12 +303,9 @@ namespace LgpCore.Gpo
         CheckBoxControl checkBoxControl => checkBoxControl.DefaultChecked,
         DecimalTextBoxControl decimalTextBoxControl => decimalTextBoxControl.DefaultValue,
         DropdownListControl dropdownListControl => ((EnumElement)policyElement).Items[(int)dropdownListControl.DefaultItem].Id(),
-        ListBoxControl listBoxControl =>
-          (policyElement is ListElement le) && le.ExplicitValue
-            ? new List<KeyValuePair<string, string>>()
-            : new List<string>(),
+        ListBoxControl => policyElement.NullValue(),
         LongDecimalTextBoxControl longDecimalTextBoxControl => longDecimalTextBoxControl.DefaultValue,
-        MultiTextBoxControl multiTextBoxControl => new List<KeyValuePair<string, string>>(),
+        MultiTextBoxControl => policyElement.NullValue(),
         TextBoxControl textBoxControl => textBoxControl.DefaultValueLabel,
         _ => throw new ArgumentOutOfRangeException(nameof(control))
       };
