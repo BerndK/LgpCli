@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Security.AccessControl;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Infrastructure;
 using LgpCore.AdmParser;
@@ -881,9 +882,26 @@ namespace LgpCore.Gpo
 
   public class PolicyListElementJob : PolicyElementJobBase
   {
+    private Regex? prefixValueNameRegex;
+
     public ListElement ListElement => (ListElement)Element;
     public PolicyListElementJob(ListElement policyElement) : base(policyElement)
     {
+    }
+
+    //Enable ignores the prefix for explicit lists, so only non-explicit lists use prefixed value names
+    private bool UsesPrefix => ListElement.ValuePrefix != null && !ListElement.ExplicitValue;
+
+    //value names written by this list: '**delvals.' and, for prefix lists, '<prefix><n>' (an empty prefix is used by many inbox ADMX, so digits are required)
+    //without prefix the names are not distinguishable from other values in the key -> all values are treated as list values
+    private bool IsOwnValueName(string valueName)
+    {
+      if (string.Equals(valueName, PolicyValueItemAction.DeleteValuesPrefix, StringComparison.OrdinalIgnoreCase))
+        return true;
+      if (!UsesPrefix)
+        return true;
+      prefixValueNameRegex ??= new Regex($"^{Regex.Escape(ListElement.ValuePrefix!)}\\d+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+      return prefixValueNameRegex.IsMatch(valueName);
     }
 
     public override RegistryValueKind ValueKind => ListElement.Expandable ? RegistryValueKind.ExpandString : RegistryValueKind.String;
@@ -941,7 +959,26 @@ namespace LgpCore.Gpo
 
     public override bool NotConfigured(GpoContext context)
     {
-      context.DeleteKey(ListElement.RegKey ?? ListElement.Parent.RegKey);
+      if (UsesPrefix)
+      {
+        //remove only '<prefix><n>' values and '**delvals.', keep other values of the key
+        using (context.SwitchToLocalRegKey(RegKey, true))
+        {
+          if (context.KeyExists)
+          {
+            foreach (var valueName in context.GetValueNames().Where(IsOwnValueName))
+              context.DeleteValue(valueName);
+          }
+        }
+      }
+      else
+      {
+        //like gpedit: remove all values of the list key, keep subkeys
+        //if the key is shared with other policies, their values are removed too (ADMX design limitation, gpedit behaves the same)
+        new PolicyValueItemAction(PolicyValueAction.RemoveValues, RegKey, string.Empty, RegistryValueKind.None, null, PolicyValueDeleteType.None)
+          .Execute(context);
+      }
+      context.DeleteKeyIfEmpty(RegKey);
       return true;
     }
 
@@ -984,6 +1021,7 @@ namespace LgpCore.Gpo
         }
         var valueNames = context.GetValueNames();
         var values = valueNames
+          .Where(IsOwnValueName)
           .Select(valueName => (name: valueName, value: context.GetValue(valueName, out var valueKind), valueKind))
           .ToList();
         List<KeyValuePair<string, string>> result = new List<KeyValuePair<string, string>>();
@@ -1016,10 +1054,9 @@ namespace LgpCore.Gpo
       rawValues = rawValues
         .Where(e => !string.Equals(e.Key, PolicyValueItemAction.DeleteValuesPrefix, StringComparison.OrdinalIgnoreCase))
         .ToList();
+      //explicit lists are written without prefix (see Enable), so the names are returned unchanged
       return ListElement.ExplicitValue
-        ? ListElement.ValuePrefix != null
-          ? rawValues.Select(e => new KeyValuePair<string, string>(ToolBox.TrimPrefix(e.Key, ListElement.ValuePrefix), e.Value)).ToList()
-          : rawValues
+        ? rawValues
         : rawValues.Select(e => e.Value).ToList();
     }
 
@@ -1194,7 +1231,6 @@ namespace LgpCore.Gpo
                   context.DeleteValue(valueName);
                 }
               }
-#warning Check if we need to remove the key and even the empty parent keys (or if this is done automatically)?
               result = true;
               break;
             }
@@ -1382,37 +1418,24 @@ namespace LgpCore.Gpo
       }
     }
 
-    //deletes the key (only last element of regKey)
-    public bool DeleteKey(string regKey)
+    //deletes the key (only last element of regKey) if it has neither values nor subkeys
+    public bool DeleteKeyIfEmpty(string regKey)
     {
       if (policyRegKey == null)
         throw new InvalidOperationException("PolicyRegKey not defined for policy");
+      if (DryRun)
+        return false;
 
-      //check if there are subkeys (to not delete a key with subkeys - potentially unwanted)
-      using (policyRegKey.SwitchToLocalRegKey(regKey, false))
+      //open the key directly, the handle cached in policyRegKey may be outdated (e.g. the key was created after InitForPolicy)
+      using (var key = RootKey.OpenSubKey(regKey, false))
       {
-        if (!KeyExists)
-          return false; //key does not exist, nothing to delete
-        if (policyRegKey.RegKey?.GetSubKeyNames().Length > 0)
-          throw new InvalidOperationException($"RegKey '{regKey}' has subkey we should not delete this");
+        if (key == null || key.ValueCount > 0 || key.SubKeyCount > 0)
+          return false; //key does not exist or is still in use
       }
 
-      var indexOfLastBackSpace = regKey.LastIndexOf('\\');
-      if (indexOfLastBackSpace <= 0)
-        throw new InvalidOperationException($"RegKey '{regKey}' is not a valid key to delete (not able to get parent key)");
-      var regKeyParent = regKey.Substring(0, indexOfLastBackSpace);
-      var subKeyName = regKey.Substring(indexOfLastBackSpace + 1);
-      if (string.IsNullOrWhiteSpace(subKeyName))
-        throw new InvalidOperationException($"RegKey '{regKey}' is not a valid key to delete (no subkey name)");
-      using (policyRegKey.SwitchToLocalRegKey(regKeyParent, true && !DryRun))
-      {
-        if (KeyExists && !DryRun)
-        {
-          policyRegKey.RegKey!.DeleteSubKey(subKeyName, false);
-          Logger?.LogDebug($"DeleteKey: {policyRegKey.SRegKey}|{subKeyName}");
-        }
-      }
-      policyRegKey.ReInit(); //may be the key is deleted, so retry to get it
+      RootKey.DeleteSubKey(regKey, false);
+      Logger?.LogDebug($"DeleteKey: {regKey}");
+      policyRegKey.ReInit(); //the policy's key may be the deleted one, so reopen it
       return true;
     }
     #endregion
