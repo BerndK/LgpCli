@@ -19,9 +19,10 @@
             Feature Report related Registry keys 
             Feature Find policies by existing registry keys
             bumped some packages
+      0.9.0 Fixed multiple findings/bugs, see commits
       
     -->
-    <Version>0.8.3</Version>
+    <Version>0.9.0</Version>
     <Company>BK</Company>
     <Copyright>© 2025, Bernd Klaiber</Copyright>
     <Description>Cli tool to manage local group policies</Description>
