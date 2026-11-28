@@ -18,6 +18,13 @@ namespace LgpCore.Gpo
     public static readonly Guid REGISTRY_EXTENSION_GUID = new Guid("35378EAC-683F-11D2-A89A-00C04FBBCFA2");
     public static readonly Guid CLSID_GPESnapIn = new Guid("8FC0B734-A0E1-11d1-A7D3-0000F87571E3");
 
+    /// <summary>
+    /// Creates and opens the local (or remote) GPO. Run this on an STA thread (see <see cref="RunInSta{T}"/>).
+    /// </summary>
+    /// <remarks>
+    /// Disposing releases the COM object immediately: dispose on the same thread, after all registry keys and
+    /// <see cref="GpoContext"/>s obtained from the GPO are disposed (use nested usings).
+    /// </remarks>
     public static IDisposable InitGpo(out IGroupPolicyObject gpo, string? remoteMachineName = null)
     {
       CheckStaThread();
