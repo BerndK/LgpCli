@@ -87,7 +87,9 @@ namespace LgpCli
                       value = locT;
                       return true;
                     }
-                    CliTools.MarkupLine($"[Red]Value is not of type {typeof(T).Name} but is {locValue.GetType().Name} [/]");
+
+                    var expectedType = typeof(T);
+                    CliTools.MarkupLine($"[Red]Value is not of type {expectedType.Name} but is {locValue.GetType().Name} [/]");
                     value = default!;
                     return false;
                   }

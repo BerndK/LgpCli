@@ -88,6 +88,29 @@ namespace LgpCore.Gpo
       return new ElementValues(policy, policyClass, values, ElementValues.Source.CurrentOnSystem);
     }
 
+    /// <summary>
+    /// Current values from the system, missing ones are filled with the defaults.
+    /// Use this also for policies in state Suspect: e.g. a list whose key is shared with another policy shows the existing values (like gpedit),
+    /// so they are kept when the policy is enabled (Enable replaces the whole list).
+    /// </summary>
+    public static ElementValues CurrentOrDefault(Policy policy, PolicyClass policyClass)
+    {
+      var currentValues = policy.GetValues(policyClass);
+      var hasCurrentValue = false;
+      var values = policy.Elements.ToDictionary(e => e, e =>
+      {
+        object? value = null;
+        currentValues?.TryGetValue(e, out value);
+        if (value != null)
+        {
+          hasCurrentValue = true;
+          return value;
+        }
+        return e.DefaultValue();
+      });
+      return new ElementValues(policy, policyClass, values, hasCurrentValue ? Source.CurrentOnSystem : Source.Defaults);
+    }
+
   }
 
   public static class PolicyElementValuesExtensions
@@ -275,7 +298,10 @@ namespace LgpCore.Gpo
         CheckBoxControl checkBoxControl => checkBoxControl.DefaultChecked,
         DecimalTextBoxControl decimalTextBoxControl => decimalTextBoxControl.DefaultValue,
         DropdownListControl dropdownListControl => ((EnumElement)policyElement).Items[(int)dropdownListControl.DefaultItem].Id(),
-        ListBoxControl listBoxControl => new List<string>(),
+        ListBoxControl listBoxControl =>
+          (policyElement is ListElement le) && le.ExplicitValue
+            ? new List<KeyValuePair<string, string>>()
+            : new List<string>(),
         LongDecimalTextBoxControl longDecimalTextBoxControl => longDecimalTextBoxControl.DefaultValue,
         MultiTextBoxControl multiTextBoxControl => new List<KeyValuePair<string, string>>(),
         TextBoxControl textBoxControl => textBoxControl.DefaultValueLabel,

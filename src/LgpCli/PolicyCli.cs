@@ -66,14 +66,14 @@ namespace LgpCli
             //use the values from system
             if (elementValues == null || elementValues.ValuesSource is  ElementValues.Source.Defaults or ElementValues.Source.CurrentOnSystem)
             {
-              if (state == PolicyState.Enabled)
-              {
-                var policyValues = policy.GetValues(policyClass);
-                if (policyValues != null)
-                  elementValues = new ElementValues(policy, policyClass, policyValues, ElementValues.Source.CurrentOnSystem);
-                else
-                  elementValues = policy.DefaultElementValues(policyClass);
-              }
+              //for Suspect also use the current values (e.g. lists in keys shared with other policies show the existing values, like gpedit)
+              //More Info:
+              //\Software\Policies\Microsoft\Internet Explorer\Main\FeatureControl\FEATURE_ADDON_MANAGEMENT|* '1' (String)
+              //\Software\Policies\Microsoft\Internet Explorer\Main\FeatureControl\FEATURE_ADDON_MANAGEMENT|2 'Dummy' (String)
+              //First line comes from 'inetres.IESF_PolicyAllProcesses_13', if this policy is enabled, then this item will be part of the read list when editing 'inetres.IESF_PolicyProcessList_13'
+              //when 'NotConfigured' 'inetres.IESF_PolicyProcessList_13' the result will be that both policies are NotConfigured - same behavior in GPEdit!
+              if (state is PolicyState.Enabled or PolicyState.Suspect)
+                elementValues = ElementValues.CurrentOrDefault(policy, policyClass);
               else
                 elementValues = policy.DefaultElementValues(policyClass);
 
