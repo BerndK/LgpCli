@@ -1092,12 +1092,6 @@ namespace LgpCore.Gpo
 
     public bool Execute(GpoContext context)
     {
-      if (context.Cache.TryGetValue(this, out var cachedResult))
-      {
-        context.Logger?.LogTrace($"{Action}: {RegKey}|{RegValueName} '{Value ?? "<null>"}' ({ValueKind}) - {cachedResult} (from cache)");
-        return cachedResult;
-      }
-
       using (context.SwitchToLocalRegKey(RegKey, Action is PolicyValueAction.SetValue or PolicyValueAction.RemoveValue or PolicyValueAction.RemoveValues))
       {
         bool result;
@@ -1207,7 +1201,6 @@ namespace LgpCore.Gpo
           default:
             throw new ArgumentOutOfRangeException();
         }
-        context.Cache[this] = result;
         if (context.DryRun)
           context.Logger?.LogDebug($"{Action}: {RegKey}|{RegValueName} '{Value ?? "<null>"}' ({ValueKind}) - {result}");
         else
@@ -1309,8 +1302,6 @@ namespace LgpCore.Gpo
 
     public bool DryRun { get; set; } = false;
     public ILogger? Logger { get; set; } = null;
-
-    public Dictionary<PolicyValueItemAction, bool> Cache { get; } = new Dictionary<PolicyValueItemAction, bool>(PolicyValueItemActionComparer.Instance);
 
     public void Save()
     {
