@@ -435,16 +435,18 @@ namespace LgpCore.Gpo
 
     public virtual object? GetValue(GpoContext context)
     {
-      context.SwitchToLocalRegKey(RegKey, false);
-      var value = context.GetValue(RegValueName, out var valueKind);
-      if (valueKind != ValueKind)
-        return null;
-      value = RegValueToValue(value);
-      if (value?.GetType() == ValueType)
+      using (context.SwitchToLocalRegKey(RegKey, false))
       {
-        return value;
+        var value = context.GetValue(RegValueName, out var valueKind);
+        if (valueKind != ValueKind)
+          return null;
+        value = RegValueToValue(value);
+        if (value?.GetType() == ValueType)
+        {
+          return value;
+        }
+        return null;
       }
-      return null;
     }
 
     public virtual List<PolicyValueItemAction> ReportRegistrySettings(PolicyState policyState)

@@ -40,6 +40,8 @@ namespace LgpCore.Gpo
       if (SRegKey != policy.RegKey)
         throw new InvalidOperationException($"sRegKey should be {policy.RegKey}, but is {SRegKey}");
 
+      //Level is 0 -> regKey is the policy's own handle, nothing else refers to it
+      regKey?.Dispose();
       regKey = regKeyIsWritable
         ? rootKey.CreateSubKey(sRegKey)
         : rootKey.OpenSubKey(sRegKey, false);
