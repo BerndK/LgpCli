@@ -67,30 +67,8 @@ namespace LgpCore.Gpo
       if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
         return operation.Invoke();
 
-      //T? result = default;
-      //Exception? exception = null;
-
-      //var staThread = new Thread(() =>
-      //{
-      //  try
-      //  {
-      //    result = operation.Invoke();
-      //  }
-      //  catch (Exception e)
-      //  {
-      //    exception = e;
-      //  }
-      //});
-
-      //staThread.SetApartmentState(ApartmentState.STA);
-      //staThread.Start();
-      //staThread.Join();
-
-      //if (exception != null)
-      //  throw new AggregateException(exception);
-
-      //return result!;
-      return RunInStaTask(operation).Result;
+      //GetAwaiter().GetResult() rethrows the original exception (not wrapped in an AggregateException)
+      return RunInStaTask(operation).GetAwaiter().GetResult();
     }
 
     private static Task<T> RunInStaTask<T>(Func<T> func)
@@ -144,7 +122,7 @@ namespace LgpCore.Gpo
         action.Invoke();
       else
       {
-        RunInStaTask(action).Wait();
+        RunInStaTask(action).GetAwaiter().GetResult();
       }
     }
 

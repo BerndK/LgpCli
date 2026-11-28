@@ -193,7 +193,9 @@ namespace LgpCore.Gpo
         return (regKey, rawRegValueName, action.PolicyValueDeleteType, action.RawValueKind, sValue);
       }
 
-      using var rootReg = policyClass switch
+      //reads the live registry (effective values) on purpose, not the GPO
+      //predefined root keys are static instances -> no using/dispose
+      var rootReg = policyClass switch
       {
         PolicyClass.Machine => Registry.LocalMachine,
         PolicyClass.User => Registry.CurrentUser,
