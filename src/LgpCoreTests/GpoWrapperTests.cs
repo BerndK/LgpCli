@@ -20,25 +20,25 @@ namespace LgpCoreTests
 	    using (GpoHelper.InitGpo(out var gpo))
       {
         Console.WriteLine($"GpoSection: {section}");
-#if UseAOT
-        var sb = new char[256];
-        var capacity = sb.Length - 1;
-#else
-        var sb = new StringBuilder(255);
-        var capacity = sb.Capacity;
-#endif
+        var buffer = new char[256];
 
-        gpo.GetName(sb, capacity);
-        Console.WriteLine($"Name: {sb.ToString()}");
-        
-        gpo.GetDisplayName(sb, capacity);
-        Console.WriteLine($"DisplayName: {sb.ToString()}");
-        
-        gpo.GetFileSysPath(section, sb, capacity);
-        Console.WriteLine($"FileSysPath: {sb.ToString()}");
+        string BufferToString()
+        {
+          var length = Array.IndexOf(buffer, '\0');
+          return new string(buffer, 0, length < 0 ? buffer.Length : length);
+        }
 
-        gpo.GetPath(sb, capacity);
-        Console.WriteLine($"Path: {sb.ToString()}");
+        gpo.GetName(buffer, buffer.Length);
+        Console.WriteLine($"Name: {BufferToString()}");
+        
+        gpo.GetDisplayName(buffer, buffer.Length);
+        Console.WriteLine($"DisplayName: {BufferToString()}");
+        
+        gpo.GetFileSysPath(section, buffer, buffer.Length);
+        Console.WriteLine($"FileSysPath: {BufferToString()}");
+
+        gpo.GetPath(buffer, buffer.Length);
+        Console.WriteLine($"Path: {BufferToString()}");
       }
     }
 

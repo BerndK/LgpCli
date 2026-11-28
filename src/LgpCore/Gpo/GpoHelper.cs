@@ -21,18 +21,8 @@ namespace LgpCore.Gpo
     public static IDisposable InitGpo(out IGroupPolicyObject gpo, string? remoteMachineName = null)
     {
       CheckStaThread();
-#if UseAOT
-      //this might work in non IOT scenarios
-      //  Type comType = Type.GetTypeFromCLSID(new Guid("EA502722-A23D-11d1-A7D3-0000F87571E3"))
-      //   ?? throw new InvalidOperationException("Not able to get COM GroupPolicyObject");
-      //var gpo = (IGroupPolicyObject)Activator.CreateInstance(comType);
-
+      //source generated COM interop (ComWrappers), works with and without Native AOT
       var disposable = ComWrappersHelper.GetComInterfaceInstance<IGroupPolicyObject>(out gpo, GroupPolicyObjectGuids.ClassGuid, GroupPolicyObjectGuids.InterfaceGuid);
-#else
-      gpo = (IGroupPolicyObject) new GroupPolicyObject();
-      var gpoForDisposal = gpo;
-      var disposable = Disposable.Create(() => Marshal.ReleaseComObject(gpoForDisposal));
-#endif
       try
       {
         if (string.IsNullOrEmpty(remoteMachineName))
